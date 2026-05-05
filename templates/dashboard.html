@@ -1,0 +1,113 @@
+{% extends "base.html" %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1><i class="fas fa-tachometer-alt"></i> Панель управления</h1>
+  <span class="badge bg-primary p-2">Роль: {{ current_user.role }}</span>
+</div>
+
+<!-- Статистика -->
+<div class="row mb-4">
+  <div class="col-md-3">
+    <div class="card bg-primary text-white">
+      <div class="card-body">
+        <h5 class="card-title"><i class="fas fa-box"></i> Товаров</h5>
+        <h2>{{ stats.products_count }}</h2>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-success text-white">
+      <div class="card-body">
+        <h5 class="card-title"><i class="fas fa-users"></i> Клиентов</h5>
+        <h2>{{ stats.clients_count }}</h2>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-warning text-dark">
+      <div class="card-body">
+        <h5 class="card-title"><i class="fas fa-tools"></i> В ремонте</h5>
+        <h2>{{ stats.repairs_active }}</h2>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-info text-white">
+      <div class="card-body">
+        <h5 class="card-title">
+          <i class="fas fa-shopping-cart"></i> Продаж сегодня
+        </h5>
+        <h2>{{ stats.sales_today }}</h2>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-md-4 mb-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body text-center">
+        <i class="fas fa-shopping-cart fa-3x mb-3" style="color: #28a745"></i>
+        <h5 class="card-title">Продажи</h5>
+        <p class="card-text text-muted">Оформление продаж товаров и услуг</p>
+        <!-- Для кнопки "Новая продажа" -->
+        <a href="{{ url_for('sale_add') }}" class="btn btn-outline-success">
+          <i class="fas fa-plus"></i> Новая продажа
+        </a>
+
+        <!-- Для кнопки "История" -->
+        <a href="{{ url_for('sales') }}" class="btn btn-outline-secondary">
+          <i class="fas fa-list"></i> История
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4 mb-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body text-center">
+        <i class="fas fa-tools fa-3x mb-3" style="color: #ffc107"></i>
+        <h5 class="card-title">Ремонт техники</h5>
+        <p class="card-text text-muted">Приём и учёт ремонта оборудования</p>
+        <!-- Карточка Ремонт -->
+        <a href="{{ url_for('repair_add') }}" class="btn btn-outline-warning">
+          <i class="fas fa-plus"></i> Новый ремонт
+        </a>
+        <a href="{{ url_for('repairs') }}" class="btn btn-outline-secondary">
+          <i class="fas fa-clipboard-list"></i> В работе
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4 mb-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-body text-center">
+        <i class="fas fa-database fa-3x mb-3" style="color: #17a2b8"></i>
+        <h5 class="card-title">Справочники</h5>
+        <p class="card-text text-muted">Товары, клиенты, сотрудники</p>
+        <a href="{{ url_for('products') }}" class="btn btn-outline-info">
+          <i class="fas fa-box"></i> Товары
+        </a>
+        <a href="{{ url_for('clients') }}" class="btn btn-outline-info">
+          <i class="fas fa-users"></i> Клиенты
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Информация о системе -->
+<div class="card mt-3">
+  <div class="card-header bg-primary text-white">
+    <i class="fas fa-info-circle"></i> Информация о системе
+  </div>
+  <div class="card-body">
+    <p>
+      <strong>Пользователь:</strong> {{ current_user.full_name }} ({{
+      current_user.username }})
+    </p>
+    <p><strong>Роль:</strong> {{ current_user.role }}</p>
+    <p><strong>Версия системы:</strong> 1.0.0 (Курсовая работа)</p>
+  </div>
+</div>
+{% endblock %}

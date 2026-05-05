@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-clipboard-list"></i> {{ title }}</h1>
+    <a href="{{ url_for('repairs') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к списку
+    </a>
+</div>
+
+<div class="card shadow">
+    <div class="card-body">
+        <form method="POST">
+            <!-- Основная информация -->
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="client_id" class="form-label">Клиент *</label>
+                    {% if clients %}
+                    <select class="form-select" id="client_id" name="client_id" required>
+                        <option value="">Выберите клиента</option>
+                        {% for client in clients %}
+                        <option value="{{ client.id }}" 
+                                {% if repair and repair.client_id == client.id %}selected{% endif %}>
+                            {{ client.full_name }} ({{ client.phone }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                    {% else %}
+                    <input type="text" class="form-control" value="{{ repair.client.full_name if repair else '' }}" readonly>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="device_type" class="form-label">Тип устройства *</label>
+                    <input type="text" class="form-control" id="device_type" name="device_type" 
+                           value="{{ repair.device_type if repair else '' }}" required>
+                    <small class="text-muted">Например: Ноутбук, ПК, Принтер</small>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="device_model" class="form-label">Модель</label>
+                    <input type="text" class="form-control" id="device_model" name="device_model" 
+                           value="{{ repair.device_model if repair else '' }}">
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="serial_number" class="form-label">Серийный номер</label>
+                    <input type="text" class="form-control" id="serial_number" name="serial_number" 
+                           value="{{ repair.serial_number if repair else '' }}">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="master_id" class="form-label">Мастер</label>
+                    <select class="form-select" id="master_id" name="master_id">
+                        <option value="">Выберите мастера</option>
+                        {% for master in masters %}
+                        <option value="{{ master.id }}"
+                                {% if repair and repair.employee_id == master.id %}selected{% endif %}>
+                            {{ master.full_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="deadline" class="form-label">Планируемая дата готовности</label>
+                    <input type="date" class="form-control" id="deadline" name="deadline" 
+                           value="{{ repair.deadline if repair else '' }}">
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label for="issue_description" class="form-label">Описание проблемы *</label>
+                <textarea class="form-control" id="issue_description" name="issue_description" 
+                          rows="3" required>{{ repair.issue_description if repair else '' }}</textarea>
+            </div>
+            
+            {% if repair %}
+            <!-- Поля для редактирования (диагностика, работы) -->
+            <div class="mb-3">
+                <label for="diagnosis" class="form-label">Диагностика</label>
+                <textarea class="form-control" id="diagnosis" name="diagnosis" rows="2">{{ repair.diagnosis if repair else '' }}</textarea>
+            </div>
+            
+            <div class="mb-3">
+                <label for="work_performed" class="form-label">Выполненные работы</label>
+                <textarea class="form-control" id="work_performed" name="work_performed" rows="2">{{ repair.work_performed if repair else '' }}</textarea>
+            </div>
+            
+            <!-- Стоимость -->
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="parts_cost" class="form-label">Запчасти (₽)</label>
+                    <input type="number" step="0.01" class="form-control" id="parts_cost" name="parts_cost" 
+                           value="{{ repair.parts_cost if repair else 0 }}">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="labor_cost" class="form-label">Работа (₽)</label>
+                    <input type="number" step="0.01" class="form-control" id="labor_cost" name="labor_cost" 
+                           value="{{ repair.labor_cost if repair else 0 }}">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="status_id" class="form-label">Статус</label>
+                    <select class="form-select" id="status_id" name="status_id">
+                        {% for st in statuses %}
+                        <option value="{{ st.id }}" 
+                                {% if repair and repair.status_id == st.id %}selected{% endif %}>
+                            {{ st.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="warranty_months" class="form-label">Гарантия (мес)</label>
+                    <input type="number" class="form-control" id="warranty_months" name="warranty_months" 
+                           value="{{ repair.warranty_months if repair else 1 }}">
+                </div>
+            </div>
+            {% else %}
+            <!-- Оценочная стоимость для нового ремонта -->
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label for="estimated_cost" class="form-label">Оценочная стоимость (₽)</label>
+                    <input type="number" step="0.01" class="form-control" id="estimated_cost" name="estimated_cost">
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="mb-3">
+                <label for="notes" class="form-label">Примечания</label>
+                <textarea class="form-control" id="notes" name="notes" rows="2">{{ repair.notes if repair else '' }}</textarea>
+            </div>
+            
+            <hr>
+            
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> {{ 'Сохранить' if repair else 'Принять в ремонт' }}
+                </button>
+                <a href="{{ url_for('repairs') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Отмена
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

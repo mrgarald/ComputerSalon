@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-receipt"></i> Чек №{{ sale.sale_number }}</h1>
+    <a href="{{ url_for('sales') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к списку
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-box"></i> Товары в чеке</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Товар</th>
+                                <th class="text-end">Цена</th>
+                                <th class="text-end">Кол-во</th>
+                                <th class="text-end">Скидка</th>
+                                <th class="text-end">Сумма</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in sale.items %}
+                            <tr>
+                                <td>{{ item.product.name }}</td>
+                                <td class="text-end">{{ "%.2f"|format(item.price) }} ₽</td>
+                                <td class="text-end">{{ item.quantity }}</td>
+                                <td class="text-end">{{ item.discount }}%</td>
+                                <td class="text-end fw-bold">{{ "%.2f"|format(item.total) }} ₽</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="4" class="text-end">Сумма без скидки:</td>
+                                <td class="text-end">{{ "%.2f"|format(sale.total_amount) }} ₽</td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="text-end">Скидка:</td>
+                                <td class="text-end text-danger">-{{ "%.2f"|format(sale.discount_amount) }} ₽</td>
+                            </tr>
+                            <tr class="fw-bold fs-5">
+                                <td colspan="4" class="text-end">ИТОГО:</td>
+                                <td class="text-end text-success">{{ "%.2f"|format(sale.final_amount) }} ₽</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card shadow mb-3">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Информация</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Дата:</strong> {{ sale.sale_date.strftime('%d.%m.%Y %H:%M') }}</p>
+                <p><strong>Клиент:</strong> {{ sale.client.full_name if sale.client else 'Розничный покупатель' }}</p>
+                <p><strong>Сотрудник:</strong> {{ sale.employee.full_name if sale.employee else '—' }}</p>
+                <p><strong>Оформил:</strong> {{ sale.user.full_name or sale.user.username }}</p>
+                <p><strong>Способ оплаты:</strong> {{ sale.payment_method }}</p>
+                <p><strong>Статус:</strong> <span class="badge bg-success">{{ sale.status }}</span></p>
+                {% if sale.notes %}
+                <p><strong>Примечания:</strong> {{ sale.notes }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if current_user.role == 'admin' %}
+        <div class="card">
+            <div class="card-body">
+                <a href="{{ url_for('sale_delete', sale_id=sale.id) }}" 
+                   class="btn btn-danger w-100"
+                   onclick="return confirm('Удалить этот чек? Товары вернутся на склад.')">
+                    <i class="fas fa-trash"></i> Удалить чек (возврат товаров)
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,286 @@
+{% extends "base.html" %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1><i class="fas fa-cart-plus"></i> {{ title }}</h1>
+  <a href="{{ url_for('sales') }}" class="btn btn-secondary">
+    <i class="fas fa-arrow-left"></i> Назад к списку
+  </a>
+</div>
+
+<div class="card shadow">
+  <div class="card-body">
+    <form method="POST" id="saleForm">
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="client_id" class="form-label">Клиент *</label>
+          <select class="form-select" id="client_id" name="client_id" required>
+            <option value="">Выберите клиента</option>
+            {% for client in clients %}
+            <option
+              value="{{ client.id }}"
+              data-discount="{{ client.discount }}"
+            >
+              {{ client.full_name }} ({{ client.phone }}) - скидка {{
+              client.discount }}%
+            </option>
+            {% endfor %}
+          </select>
+          <small class="text-muted"
+            >Или оставьте пустым для розничной продажи</small
+          >
+        </div>
+
+        <div class="col-md-3 mb-3">
+          <label for="employee_id" class="form-label">Сотрудник</label>
+          <select class="form-select" id="employee_id" name="employee_id">
+            <option value="">Выберите сотрудника</option>
+            {% for emp in employees %}
+            <option value="{{ emp.id }}">
+              {{ emp.full_name }} ({{ emp.position }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-3 mb-3">
+          <label for="payment_method" class="form-label">Способ оплаты</label>
+          <select class="form-select" id="payment_method" name="payment_method">
+            <option value="Наличные">Наличные</option>
+            <option value="Банковская карта">Банковская карта</option>
+            <option value="Безналичный расчёт">Безналичный расчёт</option>
+          </select>
+        </div>
+      </div>
+
+      <hr />
+      <h5><i class="fas fa-box"></i> Товары</h5>
+
+      <!-- Таблица товаров в чеке -->
+      <div class="table-responsive">
+        <table class="table table-bordered" id="itemsTable">
+          <thead class="table-light">
+            <tr>
+              <th width="40%">Товар</th>
+              <th width="15%">Цена (₽)</th>
+              <th width="15%">Количество</th>
+              <th width="15%">Сумма (₽)</th>
+              <th width="15%"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody">
+            <!-- Строки будут добавляться динамически -->
+          </tbody>
+          <tfoot class="table-light">
+            <tr>
+              <td colspan="3" class="text-end fw-bold">Итого:</td>
+              <td class="text-end fw-bold" id="subtotal">0.00</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td colspan="3" class="text-end">
+                Скидка (<span id="discountPercent">0</span>%):
+              </td>
+              <td class="text-end text-danger" id="discountAmount">0.00</td>
+              <td></td>
+            </tr>
+            <tr class="table-success">
+              <td colspan="3" class="text-end fw-bold fs-5">К оплате:</td>
+              <td class="text-end fw-bold fs-5" id="finalAmount">0.00</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Кнопка добавления товара -->
+      <div class="mb-3">
+        <button
+          type="button"
+          class="btn btn-outline-primary"
+          onclick="addItemRow()"
+        >
+          <i class="fas fa-plus"></i> Добавить товар
+        </button>
+      </div>
+
+      <!-- Скрытые поля для отправки данных -->
+      <div id="hiddenFields"></div>
+
+      <div class="mb-3">
+        <label for="notes" class="form-label">Примечания</label>
+        <textarea
+          class="form-control"
+          id="notes"
+          name="notes"
+          rows="2"
+        ></textarea>
+      </div>
+
+      <hr />
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-lg">
+          <i class="fas fa-check-circle"></i> Оформить продажу
+        </button>
+        <a href="{{ url_for('sales') }}" class="btn btn-secondary">
+          <i class="fas fa-times"></i> Отмена
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Список доступных товаров (передаётся из Flask)
+  const products = [
+      {% for p in products %}
+      {
+          id: {{ p.id }},
+          name: "{{ p.name|replace('"', '\\"') }}",
+          price: {{ p.price }},
+          max_qty: {{ p.quantity }}
+      },
+      {% endfor %}
+  ];
+
+  let itemCounter = 0;
+
+  function addItemRow() {
+      const tbody = document.getElementById('itemsBody');
+      const row = document.createElement('tr');
+      row.id = `row_${itemCounter}`;
+
+      // Колонка выбора товара
+      const td1 = document.createElement('td');
+      let selectHtml = `<select class="form-select" onchange="updateRow(${itemCounter})" id="product_${itemCounter}">`;
+      selectHtml += '<option value="">Выберите товар</option>';
+      products.forEach(p => {
+          selectHtml += `<option value="${p.id}" data-price="${p.price}" data-max="${p.max_qty}">${p.name} (${p.price} ₽, ост: ${p.max_qty})</option>`;
+      });
+      selectHtml += '</select>';
+      td1.innerHTML = selectHtml;
+
+      // Колонка цены
+      const td2 = document.createElement('td');
+      td2.innerHTML = `<input type="number" class="form-control" id="price_${itemCounter}" value="0" min="0" step="0.01" onchange="updateRow(${itemCounter})" readonly>`;
+
+      // Колонка количества
+      const td3 = document.createElement('td');
+      td3.innerHTML = `<input type="number" class="form-control" id="qty_${itemCounter}" value="1" min="1" onchange="updateRow(${itemCounter})">`;
+
+      // Колонка суммы
+      const td4 = document.createElement('td');
+      td4.innerHTML = `<input type="number" class="form-control" id="total_${itemCounter}" value="0" readonly>`;
+
+      // Кнопка удаления
+      const td5 = document.createElement('td');
+      td5.innerHTML = `<button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteRow(${itemCounter})"><i class="fas fa-trash"></i></button>`;
+
+      row.appendChild(td1);
+      row.appendChild(td2);
+      row.appendChild(td3);
+      row.appendChild(td4);
+      row.appendChild(td5);
+      tbody.appendChild(row);
+
+      itemCounter++;
+  }
+
+  function updateRow(idx) {
+      const productSelect = document.getElementById(`product_${idx}`);
+      const priceInput = document.getElementById(`price_${idx}`);
+      const qtyInput = document.getElementById(`qty_${idx}`);
+      const totalInput = document.getElementById(`total_${idx}`);
+
+      const selectedOption = productSelect.options[productSelect.selectedIndex];
+
+      if (selectedOption.value) {
+          const price = parseFloat(selectedOption.dataset.price);
+          const maxQty = parseInt(selectedOption.dataset.max);
+
+          priceInput.value = price.toFixed(2);
+          qtyInput.max = maxQty;
+
+          let qty = parseInt(qtyInput.value);
+          if (qty > maxQty) {
+              qty = maxQty;
+              qtyInput.value = maxQty;
+              alert(`Максимальное количество: ${maxQty}`);
+          }
+
+          const total = price * qty;
+          totalInput.value = total.toFixed(2);
+      } else {
+          priceInput.value = '0';
+          totalInput.value = '0';
+      }
+
+      calculateTotals();
+  }
+
+  function deleteRow(idx) {
+      const row = document.getElementById(`row_${idx}`);
+      row.remove();
+      calculateTotals();
+  }
+
+  function calculateTotals() {
+      let subtotal = 0;
+
+      for (let i = 0; i < itemCounter; i++) {
+          const row = document.getElementById(`row_${i}`);
+          if (row) {
+              const totalInput = document.getElementById(`total_${i}`);
+              if (totalInput && totalInput.value) {
+                  subtotal += parseFloat(totalInput.value);
+              }
+          }
+      }
+
+      // Получаем скидку клиента
+      const clientSelect = document.getElementById('client_id');
+      let discountPercent = 0;
+      if (clientSelect.selectedIndex > 0) {
+          const selectedOption = clientSelect.options[clientSelect.selectedIndex];
+          discountPercent = parseFloat(selectedOption.dataset.discount) || 0;
+      }
+
+      const discountAmount = subtotal * discountPercent / 100;
+      const final = subtotal - discountAmount;
+
+      document.getElementById('subtotal').textContent = subtotal.toFixed(2);
+      document.getElementById('discountPercent').textContent = discountPercent;
+      document.getElementById('discountAmount').textContent = discountAmount.toFixed(2);
+      document.getElementById('finalAmount').textContent = final.toFixed(2);
+
+      updateHiddenFields();
+  }
+
+  function updateHiddenFields() {
+      const hiddenDiv = document.getElementById('hiddenFields');
+      hiddenDiv.innerHTML = '';
+
+      for (let i = 0; i < itemCounter; i++) {
+          const row = document.getElementById(`row_${i}`);
+          if (row) {
+              const productSelect = document.getElementById(`product_${i}`);
+              const qtyInput = document.getElementById(`qty_${i}`);
+              const priceInput = document.getElementById(`price_${i}`);
+
+              if (productSelect.value) {
+                  hiddenDiv.innerHTML += `<input type="hidden" name="product_id[]" value="${productSelect.value}">`;
+                  hiddenDiv.innerHTML += `<input type="hidden" name="quantity[]" value="${qtyInput.value}">`;
+                  hiddenDiv.innerHTML += `<input type="hidden" name="price[]" value="${priceInput.value}">`;
+              }
+          }
+      }
+  }
+
+  // При изменении клиента пересчитываем итоги
+  document.getElementById('client_id').addEventListener('change', calculateTotals);
+
+  // Добавляем первую строку при загрузке
+  window.onload = function() {
+      addItemRow();
+  };
+</script>
+{% endblock %}

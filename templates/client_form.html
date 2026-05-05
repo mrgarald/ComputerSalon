@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>
+        <i class="fas fa-user"></i> 
+        {{ title }}
+    </h1>
+    <a href="{{ url_for('clients') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к списку
+    </a>
+</div>
+
+<div class="card shadow">
+    <div class="card-body">
+        <form method="POST">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="full_name" class="form-label">ФИО / Название организации *</label>
+                    <input type="text" class="form-control" id="full_name" name="full_name" 
+                           value="{{ client.full_name if client else '' }}" required>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="phone" class="form-label">Телефон *</label>
+                    <input type="tel" class="form-control" id="phone" name="phone" 
+                           value="{{ client.phone if client else '' }}" required>
+                    <small class="text-muted">Формат: +79001234567</small>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label for="discount" class="form-label">Персональная скидка (%)</label>
+                    <input type="number" class="form-control" id="discount" name="discount" 
+                           min="0" max="100" value="{{ client.discount if client else 0 }}">
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="email" name="email" 
+                           value="{{ client.email if client else '' }}">
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label for="address" class="form-label">Адрес</label>
+                <textarea class="form-control" id="address" name="address" rows="2">{{ client.address if client else '' }}</textarea>
+            </div>
+            
+            <div class="mb-3">
+                <label for="notes" class="form-label">Заметки</label>
+                <textarea class="form-control" id="notes" name="notes" rows="2">{{ client.notes if client else '' }}</textarea>
+            </div>
+            
+            <hr>
+            
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> 
+                    {{ 'Сохранить' if client else 'Добавить клиента' }}
+                </button>
+                <a href="{{ url_for('clients') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Отмена
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if client %}
+<div class="card mt-3">
+    <div class="card-header bg-light">
+        <i class="fas fa-chart-bar"></i> Статистика клиента
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <small class="text-muted">Дата регистрации:</small>
+                <p>{{ client.created_at.strftime('%d.%m.%Y') if client.created_at else '—' }}</p>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted">Всего покупок:</small>
+                <p class="fw-bold">{{ "%.2f"|format(client.total_purchases) }} ₽</p>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted">Количество продаж:</small>
+                <p>{{ client.sales|length }}</p>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted">Количество ремонтов:</small>
+                <p>{{ client.repairs|length }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
