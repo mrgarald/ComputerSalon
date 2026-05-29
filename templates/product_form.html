@@ -22,10 +22,10 @@
                 </div>
                 
                 <div class="col-md-3 mb-3">
-                    <label for="sku" class="form-label">Артикул *</label>
+                    <label for="sku" class="form-label">Артикул</label>
                     <input type="text" class="form-control" id="sku" name="sku" 
-                           value="{{ product.sku if product else '' }}" required>
-                    <small class="text-muted">Уникальный код товара</small>
+                        value="{{ next_sku if next_sku else '' }}" readonly>
+                    <small class="text-muted">Генерируется автоматически</small>
                 </div>
                 
                 <div class="col-md-3 mb-3">

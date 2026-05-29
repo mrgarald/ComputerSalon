@@ -31,15 +31,11 @@
                     <button type="submit" class="btn btn-primary w-100">
                         <i class="fas fa-sign-in-alt"></i> Войти
                     </button>
+                    <div class="text-center mt-3">
+                        <span class="text-muted">Нет аккаунта?</span>
+                        <a href="{{ url_for('register') }}">Зарегистрироваться</a>
+                    </div>
                 </form>
-            </div>
-            <div class="card-footer bg-light text-center p-3">
-                <small class="text-muted">
-                    Тестовые доступы:<br>
-                    Админ: admin / admin123<br>
-                    Менеджер: manager / manager123<br>
-                    Мастер: master / master123
-                </small>
             </div>
         </div>
     </div>

@@ -2,6 +2,7 @@ from flask import Flask, render_template, redirect, url_for, flash, request
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date
+from datetime import timedelta
 import os
 import random
 
@@ -39,12 +40,46 @@ def dashboard():
     stats = {
         'products_count': Product.query.filter_by(is_active=True).count(),
         'clients_count': Client.query.count(),
-        'repairs_active': Repair.query.filter(Repair.status_id.in_([1, 2])).count(),  # Принят, В работе
+        'repairs_active': Repair.query.filter(Repair.status_id.in_([1, 2])).count(),
         'sales_today': Sale.query.filter(
             db.func.date(Sale.sale_date) == date.today()
         ).count()
     }
-    return render_template('dashboard.html', title='Панель управления', stats=stats)
+    
+    # Товары с низким остатком
+    low_stock = Product.query.filter(
+        Product.is_active == True,
+        Product.quantity <= Product.min_quantity,
+        Product.quantity > 0
+    ).all()
+    
+    # Товары, которых нет в наличии
+    out_of_stock = Product.query.filter(
+        Product.is_active == True,
+        Product.quantity == 0
+    ).all()
+    
+    # Данные для графика категорий
+    categories_stats = db.session.query(
+        Category.name, db.func.count(Product.id)
+    ).join(Product).filter(Product.is_active == True).group_by(Category.name).all()
+    
+    # Данные для графика продаж за 7 дней
+    sales_last_7_days = []
+    for i in range(6, -1, -1):
+        day = date.today() - timedelta(days=i)
+        total = db.session.query(
+            db.func.coalesce(db.func.sum(Sale.final_amount), 0)
+        ).filter(db.func.date(Sale.sale_date) == day).scalar()
+        sales_last_7_days.append((day.strftime('%d.%m'), float(total)))
+    
+    return render_template('dashboard.html', 
+                          title='Панель управления', 
+                          stats=stats,
+                          low_stock=low_stock,
+                          out_of_stock=out_of_stock,
+                          categories_stats=categories_stats,
+                          sales_last_7_days=sales_last_7_days)
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -75,12 +110,11 @@ def logout():
 # ============================================
 
 def init_db():
-    """Инициализация базы данных и заполнение тестовыми данными"""
+    """Инициализация базы данных"""
     with app.app_context():
-        # Создание всех таблиц
         db.create_all()
         
-        # 1. Создание статусов ремонта
+        # Создаём статусы ремонта
         statuses = [
             (1, 'Принят', 'primary', 'Заказ принят, ожидает диагностики'),
             (2, 'В работе', 'warning', 'Выполняется ремонт'),
@@ -93,7 +127,7 @@ def init_db():
                 status = RepairStatus(id=s_id, name=name, color=color, description=desc, order=s_id)
                 db.session.add(status)
         
-        # 2. Создание категорий товаров
+        # Создаём категории товаров
         categories_data = [
             'Ноутбуки и ПК',
             'Комплектующие',
@@ -107,82 +141,23 @@ def init_db():
             if not Category.query.filter_by(name=cat_name).first():
                 cat = Category(name=cat_name)
                 db.session.add(cat)
-        db.session.commit()
         
-        # 3. Создание товаров
-        if Product.query.count() == 0:
-            cat_periphery = Category.query.filter_by(name='Периферия').first()
-            cat_notebooks = Category.query.filter_by(name='Ноутбуки и ПК').first()
-            cat_components = Category.query.filter_by(name='Комплектующие').first()
-            
-            products_data = [
-                ('Мышь Logitech M185', 'M185', 1200, 850, 15, cat_periphery.id, 12),
-                ('Клавиатура Defender', 'DEF-KB001', 1800, 1200, 10, cat_periphery.id, 6),
-                ('Ноутбук HP 15s', 'HP15-2024', 45990, 38000, 5, cat_notebooks.id, 24),
-                ('SSD Kingston 480GB', 'KNG-SSD480', 4500, 3200, 8, cat_components.id, 36),
-                ('Монитор Samsung 24"', 'SAM-S24', 15990, 12000, 4, cat_periphery.id, 24),
-                ('Кулер для процессора', 'COOL-MAST', 2500, 1700, 12, cat_components.id, 12),
-                ('Веб-камера Logitech', 'LOG-CAM', 3500, 2500, 6, cat_periphery.id, 12),
-            ]
-            for name, sku, price, purch, qty, cat_id, warr in products_data:
-                product = Product(
-                    name=name, sku=sku, price=price, purchase_price=purch,
-                    quantity=qty, category_id=cat_id, warranty_months=warr
-                )
-                db.session.add(product)
-            db.session.commit()
-        
-        # 4. Создание клиентов
-        if Client.query.count() == 0:
-            clients_data = [
-                ('Иванов Сергей Петрович', '+79031234567', 'ivanov@mail.ru', 5),
-                ('Петрова Анна Михайловна', '+79167894567', 'petrova@mail.ru', 3),
-                ('Сидоров Алексей Иванович', '+79251239876', 'sidorov@gmail.com', 0),
-                ('ООО "ТехноПлюс"', '+74951234567', 'info@techno.ru', 10),
-                ('Кузнецов Дмитрий', '+79057778899', 'kuznetsov@yandex.ru', 0),
-            ]
-            for name, phone, email, disc in clients_data:
-                client = Client(full_name=name, phone=phone, email=email, discount=disc)
-                db.session.add(client)
-            db.session.commit()
-        
-        # 5. Создание сотрудников
-        if Employee.query.count() == 0:
-            employees_data = [
-                ('Смирнов Александр Викторович', 'Директор', '+79031230001', 'director@salon.ru'),
-                ('Морозова Елена Игоревна', 'Менеджер по продажам', '+79031230002', 'sales@salon.ru'),
-                ('Волков Денис Андреевич', 'Мастер по ремонту', '+79031230003', 'master1@salon.ru'),
-                ('Зайцев Павел Сергеевич', 'Мастер по ремонту', '+79031230004', 'master2@salon.ru'),
-                ('Попова Ольга Владимировна', 'Бухгалтер', '+79031230005', 'buh@salon.ru'),
-            ]
-            for name, pos, phone, email in employees_data:
-                emp = Employee(full_name=name, position=pos, phone=phone, email=email, 
-                               hire_date=date(2024, 1, 15), salary=50000, is_active=True)
-                db.session.add(emp)
-            db.session.commit()
-        
-        # 6. Создание пользователей системы
-        if User.query.filter_by(username='admin').first() is None:
-            admin = User(username='admin', email='admin@salon.ru', role='admin', 
-                        full_name='Администратор', phone='+79031230000')
+        # Создаём администратора
+        admin = User.query.filter_by(username='admin').first()
+        if not admin:
+            admin = User(
+                username='admin',
+                email='admin@computersalon.ru',
+                role='admin',
+                full_name='Администратор Системы'
+            )
             admin.set_password('admin123')
             db.session.add(admin)
-            
-            manager = User(username='manager', email='manager@salon.ru', role='manager',
-                          full_name='Елена Морозова', phone='+79031230002')
-            manager.set_password('manager123')
-            db.session.add(manager)
-            
-            master = User(username='master', email='master@salon.ru', role='master',
-                         full_name='Денис Волков', phone='+79031230003')
-            master.set_password('master123')
-            db.session.add(master)
             db.session.commit()
-        
-        print("✅ База данных создана и заполнена тестовыми данными!")
-        print("   Логин: admin   Пароль: admin123 (Администратор)")
-        print("   Логин: manager Пароль: manager123 (Менеджер)")
-        print("   Логин: master  Пароль: master123 (Мастер)")
+            print("✅ База данных создана.")
+            print("   Администратор: admin / admin123")
+        else:
+            print("✅ База данных уже существует.")
 
 # ============================================
 # ЗАПУСК ПРИЛОЖЕНИЯ
@@ -213,7 +188,6 @@ def product_add():
     
     if request.method == 'POST':
         name = request.form.get('name')
-        sku = request.form.get('sku')
         category_id = request.form.get('category_id')
         price = float(request.form.get('price', 0))
         purchase_price = float(request.form.get('purchase_price', 0))
@@ -221,15 +195,16 @@ def product_add():
         warranty_months = int(request.form.get('warranty_months', 12))
         description = request.form.get('description', '')
         
-        # Проверка уникальности артикула
-        existing = Product.query.filter_by(sku=sku).first()
-        if existing:
-            flash(f'Товар с артикулом {sku} уже существует!', 'danger')
-            return render_template('product_form.html', title='Добавить товар', 
-                                  categories=categories, product=None)
+        # Автоматическая генерация артикула
+        last_product = Product.query.order_by(Product.id.desc()).first()
+        if last_product and last_product.sku.startswith('ART-'):
+            last_number = int(last_product.sku.replace('ART-', ''))
+            new_sku = f'ART-{last_number + 1:04d}'
+        else:
+            new_sku = 'ART-0001'
         
         product = Product(
-            name=name, sku=sku, category_id=category_id,
+            name=name, sku=new_sku, category_id=category_id,
             price=price, purchase_price=purchase_price,
             quantity=quantity, warranty_months=warranty_months,
             description=description
@@ -237,11 +212,19 @@ def product_add():
         db.session.add(product)
         db.session.commit()
         
-        flash(f'Товар "{name}" успешно добавлен!', 'success')
+        flash(f'Товар "{name}" успешно добавлен! Артикул: {new_sku}', 'success')
         return redirect(url_for('products'))
     
+    # Генерируем следующий артикул для отображения в форме
+    last_product = Product.query.order_by(Product.id.desc()).first()
+    if last_product and last_product.sku.startswith('ART-'):
+        last_number = int(last_product.sku.replace('ART-', ''))
+        next_sku = f'ART-{last_number + 1:04d}'
+    else:
+        next_sku = 'ART-0001'
+    
     return render_template('product_form.html', title='Добавить товар', 
-                          categories=categories, product=None)
+                          categories=categories, product=None, next_sku=next_sku)
 
 
 @app.route('/product/edit/<int:product_id>', methods=['GET', 'POST'])
@@ -782,6 +765,91 @@ def repair_delete(repair_id):
     
     flash(f'Заказ №{number} удалён!', 'warning')
     return redirect(url_for('repairs'))
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    """Регистрация нового пользователя"""
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        password_confirm = request.form.get('password_confirm')
+        full_name = request.form.get('full_name')
+
+        # Проверки
+        if password != password_confirm:
+            flash('Пароли не совпадают', 'danger')
+            return render_template('register.html', title='Регистрация')
+
+        if User.query.filter_by(username=username).first():
+            flash('Пользователь с таким логином уже существует', 'danger')
+            return render_template('register.html', title='Регистрация')
+
+        if User.query.filter_by(email=email).first():
+            flash('Пользователь с таким email уже существует', 'danger')
+            return render_template('register.html', title='Регистрация')
+
+        # Создаём пользователя с ролью user (без прав)
+        new_user = User(
+            username=username,
+            email=email,
+            role='user',
+            full_name=full_name
+        )
+        new_user.set_password(password)
+        db.session.add(new_user)
+        db.session.commit()
+
+        flash('Регистрация успешна! Ожидайте подтверждения администратора.', 'success')
+        return redirect(url_for('login'))
+
+    return render_template('register.html', title='Регистрация')
+
+@app.route('/admin/users')
+@login_required
+def admin_users():
+    """Управление пользователями (только admin)"""
+    if current_user.role != 'admin':
+        flash('Доступ запрещён', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    users = User.query.order_by(User.created_at.desc()).all()
+    return render_template('admin_users.html', title='Управление пользователями', users=users)
+
+@app.route('/admin/user/<int:user_id>/role', methods=['POST'])
+@login_required
+def admin_change_role(user_id):
+    """Смена роли пользователя"""
+    if current_user.role != 'admin':
+        flash('Доступ запрещён', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    user = User.query.get_or_404(user_id)
+    new_role = request.form.get('role')
+    if new_role in ['admin', 'manager', 'master', 'user']:
+        user.role = new_role
+        db.session.commit()
+        flash(f'Роль пользователя {user.username} изменена на {new_role}', 'success')
+    
+    return redirect(url_for('admin_users'))
+
+@app.route('/admin/user/<int:user_id>/delete')
+@login_required
+def admin_delete_user(user_id):
+    """Удаление пользователя"""
+    if current_user.role != 'admin':
+        flash('Доступ запрещён', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('Нельзя удалить самого себя', 'danger')
+        return redirect(url_for('admin_users'))
+    
+    db.session.delete(user)
+    db.session.commit()
+    flash(f'Пользователь {user.username} удалён', 'success')
+    return redirect(url_for('admin_users'))
 
 if __name__ == '__main__':
     init_db()

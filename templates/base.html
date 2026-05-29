@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Компьютерный салон ComputerMaster - {{ title }}</title>
-
+    <link
+      rel="icon"
+      href="https://cdn-icons-png.flaticon.com/128/2942/2942789.png"
+      type="image/png"
+    />
     <!-- Bootstrap 5 CSS -->
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
@@ -47,8 +51,37 @@
         padding: 20px 0;
       }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   </head>
   <body>
+    <!-- Фиксированный фоновый слой -->
+    <div
+      style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: url(&quot;/static/background.jpg&quot;) no-repeat center
+          center;
+        background-size: cover;
+        filter: brightness(0.4) blur(3px);
+        z-index: -2;
+      "
+    ></div>
+
+    <!-- Затемняющий слой -->
+    <div
+      style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(15, 23, 42, 0.5);
+        z-index: -1;
+      "
+    ></div>
     <!-- Навигационная панель -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
       <div class="container">
@@ -64,76 +97,92 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto">
+          <ul class="navbar-nav ms-auto flex-row align-items-center flex-wrap">
             {% if current_user.is_authenticated %}
             <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('dashboard') }}">
-                <i class="fas fa-tachometer-alt"></i> Панель управления
+              <a class="nav-link px-2" href="{{ url_for('dashboard') }}">
+                <i class="fas fa-tachometer-alt"></i>
               </a>
             </li>
 
-            <!-- Выпадающее меню Справочники -->
             <li class="nav-item dropdown">
               <a
-                class="nav-link dropdown-toggle"
+                class="nav-link dropdown-toggle px-2"
                 href="#"
                 id="referencesDropdown"
                 role="button"
                 data-bs-toggle="dropdown"
               >
-                <i class="fas fa-database"></i> Справочники
+                <i class="fas fa-database"></i>
               </a>
               <ul class="dropdown-menu">
                 <li>
-                  <a class="dropdown-item" href="{{ url_for('products') }}">
-                    <i class="fas fa-box"></i> Товары
-                  </a>
+                  <a class="dropdown-item" href="{{ url_for('products') }}"
+                    ><i class="fas fa-box"></i> Товары</a
+                  >
                 </li>
                 <li>
-                  <a class="dropdown-item" href="{{ url_for('clients') }}">
-                    <i class="fas fa-users"></i> Клиенты
-                  </a>
+                  <a class="dropdown-item" href="{{ url_for('clients') }}"
+                    ><i class="fas fa-users"></i> Клиенты</a
+                  >
                 </li>
                 <li>
-                  <a class="dropdown-item" href="{{ url_for('employees') }}">
-                    <i class="fas fa-user-tie"></i> Сотрудники
-                  </a>
+                  <a class="dropdown-item" href="{{ url_for('employees') }}"
+                    ><i class="fas fa-user-tie"></i> Сотрудники</a
+                  >
                 </li>
               </ul>
             </li>
 
-            <!-- Пункт меню ПРОДАЖИ -->
+            {% if current_user.role in ['admin', 'manager'] %}
             <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('sales') }}">
-                <i class="fas fa-shopping-cart"></i> Продажи
+              <a class="nav-link px-2" href="{{ url_for('sales') }}">
+                <i class="fas fa-shopping-cart"></i>
               </a>
             </li>
-
-            <!-- Пункт меню РЕМОНТЫ -->
+            {% endif %} {% if current_user.role in ['admin', 'manager',
+            'master'] %}
             <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('repairs') }}">
-                <i class="fas fa-tools"></i> Ремонты
+              <a class="nav-link px-2" href="{{ url_for('repairs') }}">
+                <i class="fas fa-tools"></i>
               </a>
             </li>
+            {% endif %}
 
-            <!-- Выпадающее меню пользователя -->
-            <li class="nav-item dropdown">
+            <li class="nav-item ms-1">
+              <button
+                class="btn btn-sm btn-outline-light px-2 py-1"
+                id="themeToggle"
+                title="Переключить тему"
+              >
+                <i class="fas fa-moon"></i>
+              </button>
+            </li>
+
+            <li class="nav-item dropdown ms-1">
               <a
-                class="nav-link dropdown-toggle"
+                class="nav-link dropdown-toggle px-2"
                 href="#"
                 id="navbarDropdown"
                 role="button"
                 data-bs-toggle="dropdown"
               >
-                <i class="fas fa-user-circle"></i> {{ current_user.full_name or
-                current_user.username }}
+                <i class="fas fa-user-circle"></i>
               </a>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li>
                   <span class="dropdown-item-text text-muted">
-                    <i class="fas fa-tag"></i> Роль: {{ current_user.role }}
+                    <i class="fas fa-tag"></i> {{ current_user.role }}
                   </span>
                 </li>
+                {% if current_user.role == 'admin' %}
+                <li><hr class="dropdown-divider" /></li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('admin_users') }}">
+                    <i class="fas fa-users-cog"></i> Управление пользователями
+                  </a>
+                </li>
+                {% endif %}
                 <li><hr class="dropdown-divider" /></li>
                 <li>
                   <a
@@ -180,7 +229,7 @@
         {% block content %}
         <div class="text-center py-5">
           <i class="fas fa-laptop fa-4x mb-3" style="color: #667eea"></i>
-          <h1 class="display-4">Добро пожаловать!</h1>
+          <h1 class="display-4 welcome-title">Добро пожаловать!</h1>
           <p class="lead">
             Автоматизированная информационная система "Компьютерный салон"
           </p>
@@ -220,5 +269,58 @@
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // Универсальный живой поиск по таблицам
+      document.addEventListener("DOMContentLoaded", function () {
+        const searchInput = document.getElementById("liveSearch");
+        if (searchInput) {
+          searchInput.addEventListener("keyup", function () {
+            const filter = this.value.toUpperCase();
+            const table = document.querySelector("table");
+            if (!table) return;
+            const rows = table.getElementsByTagName("tr");
+
+            for (let i = 1; i < rows.length; i++) {
+              const row = rows[i];
+              let textContent = "";
+              const cells = row.getElementsByTagName("td");
+              for (let j = 0; j < cells.length; j++) {
+                textContent += cells[j].textContent + " ";
+              }
+
+              if (textContent.toUpperCase().indexOf(filter) > -1) {
+                row.style.display = "";
+              } else {
+                row.style.display = "none";
+              }
+            }
+          });
+        }
+      });
+    </script>
+    <script>
+      // Переключатель темы
+      const themeToggle = document.getElementById("themeToggle");
+      const body = document.body;
+      const icon = themeToggle.querySelector("i");
+
+      // Загружаем сохранённую тему
+      if (localStorage.getItem("theme") === "dark") {
+        body.classList.add("dark-theme");
+        icon.classList.replace("fa-moon", "fa-sun");
+      }
+
+      themeToggle.addEventListener("click", function () {
+        body.classList.toggle("dark-theme");
+
+        if (body.classList.contains("dark-theme")) {
+          icon.classList.replace("fa-moon", "fa-sun");
+          localStorage.setItem("theme", "dark");
+        } else {
+          icon.classList.replace("fa-sun", "fa-moon");
+          localStorage.setItem("theme", "light");
+        }
+      });
+    </script>
   </body>
 </html>
